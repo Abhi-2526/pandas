@@ -50,6 +50,29 @@ def test_1000_sep_with_decimal(all_parsers, data, thousands, decimal):
     tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.parametrize(
+    "data,kwargs,expected",
+    [
+        ("a;b\n1,5e+3;2\n1,5E-3;3\n", {"decimal": ","}, [1500.0, 0.0015]),
+        ("a;b\n1,500e+3;2\n", {"thousands": ","}, [1500000.0]),
+        ("a;b\n1.500,5e+3;2\n", {"thousands": ".", "decimal": ","}, [1500500.0]),
+    ],
+)
+def test_exponent_plus_sign_with_decimal_or_thousands(
+    all_parsers, data, kwargs, expected
+):
+    # GH#72900
+    parser = all_parsers
+    if parser.engine == "pyarrow" and "thousands" in kwargs:
+        msg = "The 'thousands' option is not supported with the 'pyarrow' engine"
+        with pytest.raises(ValueError, match=msg):
+            parser.read_csv(StringIO(data), sep=";", **kwargs)
+        return
+
+    result = parser.read_csv(StringIO(data), sep=";", **kwargs)
+    tm.assert_series_equal(result["a"], pd.Series(expected, name="a"))
+
+
 def test_euro_decimal_format(all_parsers):
     parser = all_parsers
     data = """Id;Number1;Number2;Text1;Text2;Number3
